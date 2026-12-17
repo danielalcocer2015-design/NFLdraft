@@ -932,18 +932,18 @@ function hostTitle(){
     4. Al final de cada pregunta, entrega los puntos en juego al equipo que ganó (o al que robó).<br>
     5. Termina con <b>⚡ Relámpago</b> y <b>🏆 Ganador</b>.<br><br>
     Todo funciona sin internet y se guarda solo en este navegador.</div>
-    <div class="row"><button class="btn" data-act="sound">🔊 Probar sonido</button><button class="btn danger" data-act="newGame">Nuevo juego</button></div></div>${teamsCard()}`;
+    <div class="row"><button class="btn" data-act="sound">🔊 Probar sonido</button><button class="btn danger" data-act="newGame">Nuevo juego (N)</button></div></div>${teamsCard()}`;
 }
 
 function renderHost(){
   modeButtons();
   host.innerHTML = S.mode==="pics" ? hostPics() : S.mode==="teams" ? hostTeams() : S.mode==="fast" ? hostFast() : S.mode==="board" ? hostBoard() : S.mode==="title" ? hostTitle() : teamsCard();
   document.getElementById("keyhelp").innerHTML = S.mode==="pics"
-    ? `<b>Atajos (¿Quién es?):</b> <kbd>←</kbd>/<kbd>→</kbd> foto anterior/siguiente · <kbd>Espacio</kbd> aclarar · <kbd>H</kbd> pista · <kbd>R</kbd> revelar · <kbd>A</kbd>/<kbd>B</kbd> acertó equipo 1/2 · <kbd>Q</kbd>/<kbd>P</kbd> timbre`
+    ? `<b>Atajos (¿Quién es?):</b> <kbd>←</kbd>/<kbd>→</kbd> foto anterior/siguiente · <kbd>Espacio</kbd> aclarar · <kbd>H</kbd> pista · <kbd>R</kbd> revelar · <kbd>A</kbd>/<kbd>B</kbd> acertó equipo 1/2 · <kbd>Q</kbd>/<kbd>P</kbd> timbre · <kbd>N</kbd> nuevo juego`
     : S.mode==="fast"
-    ? `<b>Atajos (relámpago):</b> <kbd>1</kbd>–<kbd>5</kbd> mostrar respuesta · <kbd>Espacio</kbd> iniciar/pausar reloj · <kbd>D</kbd> respuesta repetida · <kbd>J</kbd> cambiar jugador`
+    ? `<b>Atajos (relámpago):</b> <kbd>1</kbd>–<kbd>5</kbd> mostrar respuesta · <kbd>Espacio</kbd> iniciar/pausar reloj · <kbd>D</kbd> respuesta repetida · <kbd>J</kbd> cambiar jugador · <kbd>N</kbd> nuevo juego`
     : `<b>Atajos:</b> <kbd>1</kbd>–<kbd>8</kbd> destapar · <kbd>X</kbd> error · <kbd>A</kbd>/<kbd>B</kbd> dar puntos · <kbd>←</kbd>/<kbd>→</kbd> pregunta anterior/siguiente (desde cualquier pantalla menos el relámpago) ·
-       <kbd>Q</kbd>/<kbd>P</kbd> timbre equipo 1/2 · <kbd>C</kbd> liberar timbre · <kbd>T</kbd> portada · <kbd>G</kbd> ganador
+       <kbd>Q</kbd>/<kbd>P</kbd> timbre equipo 1/2 · <kbd>C</kbd> liberar timbre · <kbd>T</kbd> portada · <kbd>G</kbd> ganador · <kbd>N</kbd> nuevo juego
        <br><span class="note">Los atajos también funcionan con la ventana de TV enfocada. La X grande y los sonidos salen en la ventana de TV cuando está abierta.</span>`;
 }
 
@@ -1076,6 +1076,7 @@ host.addEventListener("keydown",e=>{
 
 function handleKey(key){
   const k=key.length===1?key.toLowerCase():key;
+  if(k==="n") return act("newGame",{});
   if(S.mode==="pics"){
     if(k==="ArrowRight") return act("goPic",{i:S.pics.i+1});
     if(k==="ArrowLeft") return act("goPic",{i:S.pics.i-1});
