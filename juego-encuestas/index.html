@@ -229,7 +229,7 @@ dialog::backdrop{background:#000a}
     <span id="modes"></span>
     <span class="sp"></span>
     <button class="btn primary" id="btnTV" title="Abre una ventana para el proyector o la TV">📺 Abrir pantalla TV</button>
-    <button class="btn" id="btnFull" title="Pone la vista previa a pantalla completa (un solo monitor)">⛶ Pantalla completa</button>
+    <button class="btn" id="btnFull" title="Pone la vista previa a pantalla completa (un solo monitor). Tecla F">⛶ Pantalla completa (F)</button>
     <button class="btn" id="btnEdit">✎ Preguntas</button>
   </header>
   <main>
@@ -768,7 +768,11 @@ if(IS_TV){
     else if(m.type==="sfx") playSfx(m.name);
   });
   // reenviar teclas al panel del conductor (para timbres, etc.)
-  document.addEventListener("keydown",e=>{ window.opener?.postMessage({type:"key",key:e.key},"*"); });
+  document.addEventListener("keydown",e=>{
+    if(e.key.toLowerCase()==="f" && !e.shiftKey){ document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>{}); return; }
+    if(e.key===" "||e.key.startsWith("Arrow")) e.preventDefault();
+    window.opener?.postMessage({type:"key",key:e.key,code:e.code,shift:e.shiftKey},"*");
+  });
   if(window.opener) window.opener.postMessage({type:"hello"},"*");
   else { hint.innerHTML="Esta ventana se abre desde el panel del conductor con el botón <b>📺 Abrir pantalla TV</b>."; hint.onclick=null; }
 }
@@ -831,7 +835,8 @@ function refreshLive(){
 
 function modeButtons(){
   const modes=[["teams","👥 Equipos"],["title","🏠 Portada"],["board","🎯 Tablero"],["fast","⚡ Relámpago"],["pics","📸 ¿Quién es?"],["winner","🏆 Ganador"]];
-  document.getElementById("modes").innerHTML=modes.map(([m,t])=>`<button class="btn ${S.mode===m?"on":""}" data-act="mode" data-m="${m}">${t}</button>`).join(" ");
+  // título con el atajo (Mayús + número)
+  document.getElementById("modes").innerHTML=modes.map(([m,t])=>`<button class="btn ${S.mode===m?"on":""}" data-act="mode" data-m="${m}" title="Mayús + ${modes.findIndex(x=>x[0]===m)+1}">${t}</button>`).join(" ");
 }
 
 function teamsCard(){
@@ -945,6 +950,7 @@ function renderHost(){
     : `<b>Atajos:</b> <kbd>1</kbd>–<kbd>8</kbd> destapar · <kbd>X</kbd> error · <kbd>A</kbd>/<kbd>B</kbd> dar puntos · <kbd>←</kbd>/<kbd>→</kbd> pregunta anterior/siguiente (desde cualquier pantalla menos el relámpago) ·
        <kbd>Q</kbd>/<kbd>P</kbd> timbre equipo 1/2 · <kbd>C</kbd> liberar timbre · <kbd>T</kbd> portada · <kbd>G</kbd> ganador · <kbd>N</kbd> nuevo juego
        <br><span class="note">Los atajos también funcionan con la ventana de TV enfocada. La X grande y los sonidos salen en la ventana de TV cuando está abierta.</span>`;
+  document.getElementById("keyhelp").innerHTML += `<br><b>Siempre:</b> <kbd>F</kbd> pantalla completa · <kbd>Mayús</kbd>+<kbd>1</kbd> Equipos · <kbd>2</kbd> Portada · <kbd>3</kbd> Tablero · <kbd>4</kbd> Relámpago · <kbd>5</kbd> ¿Quién es? · <kbd>6</kbd> Ganador`;
 }
 
 /* ---------- Ventanitas propias (sin alert/confirm/prompt) ---------- */
@@ -1074,8 +1080,17 @@ host.addEventListener("keydown",e=>{
   }
 });
 
-function handleKey(key){
+const MODE_KEYS=["teams","title","board","fast","pics","winner"];
+function toggleFull(){
+  ac();
+  if(document.fullscreenElement) document.exitFullscreen?.().catch(()=>{});
+  else preview.requestFullscreen?.().catch(()=>{});
+}
+function handleKey(key,code,shift){
+  if(shift && /^Digit[1-6]$/.test(code||"")) return act("mode",{m:MODE_KEYS[+code.slice(5)-1]});
+  if(shift) return;
   const k=key.length===1?key.toLowerCase():key;
+  if(k==="f") return toggleFull();
   if(k==="n") return act("newGame",{});
   if(S.mode==="pics"){
     if(k==="ArrowRight") return act("goPic",{i:S.pics.i+1});
@@ -1104,13 +1119,14 @@ document.addEventListener("keydown",e=>{
   if(t.closest("dialog,textarea,select") || (t.matches("input") && !/checkbox|radio|button/.test(t.type))) return;
   if(e.ctrlKey||e.metaKey||e.altKey) return;
   if(e.key===" "||e.key.startsWith("Arrow")) e.preventDefault();
-  handleKey(e.key);
+  if(e.shiftKey && /^Digit[1-6]$/.test(e.code)) e.preventDefault();
+  handleKey(e.key,e.code,e.shiftKey);
 });
 window.addEventListener("message",e=>{
   if(IS_TV) return;
   const m=e.data||{};
   if(m.type==="hello") update(false);
-  if(m.type==="key") handleKey(m.key);
+  if(m.type==="key") handleKey(m.key,m.code,m.shift);
 });
 
 document.getElementById("btnTV").onclick=()=>{
@@ -1118,7 +1134,7 @@ document.getElementById("btnTV").onclick=()=>{
   tv=window.open(location.href.split("#")[0]+"#tv","lgo_tv","width=1280,height=760");
   if(!tv) ask("Este navegador no dejó abrir la segunda ventana. Si estás usando el link en línea, descarga el archivo y ábrelo en Chrome o Edge para usar la pantalla de TV; mientras tanto usa ⛶ Pantalla completa.",{buttons:["Entendido"]});
 };
-document.getElementById("btnFull").onclick=()=>{ ac(); preview.requestFullscreen?.(); };
+document.getElementById("btnFull").onclick=toggleFull;
 
 /* ---------- Editor ---------- */
 const dlg=document.getElementById("editor"), edB=document.getElementById("edBoard"), edF=document.getElementById("edFast"), edMsg=document.getElementById("edMsg");
