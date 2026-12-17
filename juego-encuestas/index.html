@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>¡La Gente Opina! — Juego de encuestas</title>
+<meta name="claude:search" content="Juego de encuestas estilo programa de concursos de televisión para jugar en familia o en fiestas. Dos equipos adivinan las respuestas más populares de una encuesta en un tablero de 8 casillas, con errores, timbre, puntos dobles y triples, y una ronda relámpago con reloj. El conductor controla todo desde un panel y puede proyectar el tablero en otra pantalla. Parecido a los programas de concurso tipo encuesta familiar.">
 <style>
 :root{
   --bg:#0a0f24;--panel:#131a3b;--panel2:#1a2350;--line:#2a356e;
@@ -140,6 +141,7 @@ body.tv #tvscreen{width:100vw;height:100vh;aspect-ratio:auto;border-radius:0}
 #tvhint{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000c;z-index:50;font-size:22px;text-align:center;cursor:pointer;line-height:1.6}
 
 /* ============ EDITOR ============ */
+#ui{width:min(480px,94vw)}
 dialog{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:14px;width:min(1100px,96vw);max-height:92vh;padding:0}
 dialog::backdrop{background:#000a}
 .edwrap{display:flex;flex-direction:column;gap:10px;padding:16px;max-height:92vh}
@@ -169,6 +171,12 @@ dialog::backdrop{background:#000a}
 </div>
 
 <div id="tvwrap"><div class="screen" id="tvscreen"></div></div>
+
+<dialog id="ui"><form method="dialog" class="edwrap" style="max-width:460px">
+  <div id="uiMsg" style="font-size:17px;line-height:1.4"></div>
+  <input id="uiIn" type="text" style="font-size:16px">
+  <div class="row" id="uiBtns" style="justify-content:flex-end"></div>
+</form></dialog>
 
 <dialog id="editor">
   <div class="edwrap">
@@ -654,6 +662,20 @@ function renderHost(){
        <br><span class="note">Los atajos también funcionan con la ventana de TV enfocada. La X grande y los sonidos salen en la ventana de TV cuando está abierta.</span>`;
 }
 
+/* ---------- Ventanitas propias (sin alert/confirm/prompt) ---------- */
+function ask(msg,{input=null,buttons=["Cancelar","Aceptar"]}={}){
+  const d=document.getElementById("ui"), inp=document.getElementById("uiIn"), bx=document.getElementById("uiBtns");
+  document.getElementById("uiMsg").textContent=msg;
+  inp.style.display=input===null?"none":""; inp.value=input??"";
+  bx.innerHTML=buttons.map((b,i)=>`<button class="btn ${i===buttons.length-1?"primary":""}" value="${i}">${esc(b)}</button>`).join("");
+  return new Promise(res=>{
+    d.onclose=()=>{ const v=d.returnValue; d.returnValue=""; if(v===""||v==="0"&&buttons.length===2) return res(null); res(input!==null?inp.value:+v); };
+    inp.onkeydown=e=>{ if(e.key==="Enter"){ e.preventDefault(); d.close(String(buttons.length-1)); } };
+    d.showModal(); (input!==null?inp:bx.lastChild).focus(); if(input!==null) inp.select();
+  });
+}
+const yes=(msg,ok)=>ask(msg).then(v=>{ if(v!==null){ ok(); update(true); } });
+
 /* ---------- Acciones ---------- */
 function loadQ(i){
   if(!BOARD.length) return;
@@ -700,10 +722,10 @@ function act(a,ds){
     case "award": award(+ds.t); break;
     case "undoAward": if(S.lastAward){ S.teams[S.lastAward.t].score-=S.lastAward.pts; S.lastAward=null; S.awarded=false; } break;
     case "adj": S.teams[+ds.t].score+=(+ds.v); break;
-    case "setScore": { const v=prompt("Nuevo marcador para "+S.teams[+ds.t].name, S.teams[+ds.t].score); if(v!==null && !isNaN(+v)) S.teams[+ds.t].score=+v; break; }
-    case "resetScores": if(confirm("¿Poner ambos marcadores en 0?")) S.teams.forEach(t=>t.score=0); break;
+    case "setScore": ask("Nuevo marcador para "+S.teams[+ds.t].name,{input:String(S.teams[+ds.t].score)}).then(v=>{ if(v!==null && v.trim()!=="" && !isNaN(+v)){ S.teams[+ds.t].score=+v; update(true); } }); return;
+    case "resetScores": yes("¿Poner ambos marcadores en 0?",()=>S.teams.forEach(t=>t.score=0)); return;
     case "clearBuzz": S.buzz=null; break;
-    case "newGame": if(confirm("¿Empezar un juego nuevo? Se borran marcadores y respuestas.")){ const names=S.teams.map(t=>t.name); S=newState(); S.teams.forEach((t,i)=>t.name=names[i]); clearInterval(timerId); } break;
+    case "newGame": yes("¿Empezar un juego nuevo? Se borran marcadores y respuestas.",()=>{ const names=S.teams.map(t=>t.name); S=newState(); S.teams.forEach((t,i)=>t.name=names[i]); clearInterval(timerId); }); return;
     case "sound": playSfx("ding"); if(tvOpen()) sfx("ding"); break;
     case "player": f.player=+ds.p; if(f.player===1) f.hideP1=true; break;
     case "timer": startTimer(+ds.s); break;
@@ -712,8 +734,8 @@ function act(a,ds){
     case "dup": sfx("buzz"); break;
     case "showAllFast": f.p[f.player].forEach(r=>{ if(r.t||r.p) r.show=true; }); sfx("ding"); break;
     case "shuffleFast": { const idx=FAST.map((_,i)=>i).sort(()=>Math.random()-.5); f.qs=[0,1,2,3,4].map(k=>idx[k%idx.length]??0); break; }
-    case "clearFast": if(confirm("¿Borrar todas las respuestas de la ronda relámpago?")){ const keep={qs:f.qs,goal:f.goal}; S.fast=Object.assign(emptyFast(),keep); clearInterval(timerId); } break;
-    case "fastToTeam": { const v=prompt(`¿A qué equipo se suman ${fastTotal()} puntos? Escribe 1 (${S.teams[0].name}) o 2 (${S.teams[1].name})`); if(v==="1"||v==="2"){ S.teams[+v-1].score+=fastTotal(); sfx("award"); } break; }
+    case "clearFast": yes("¿Borrar todas las respuestas de la ronda relámpago?",()=>{ const keep={qs:f.qs,goal:f.goal}; S.fast=Object.assign(emptyFast(),keep); clearInterval(timerId); }); return;
+    case "fastToTeam": ask(`¿A qué equipo se suman ${fastTotal()} puntos?`,{buttons:["Cancelar",S.teams[0].name,S.teams[1].name]}).then(v=>{ if(v===1||v===2){ S.teams[v-1].score+=fastTotal(); sfx("award"); update(true); } }); return;
     default: return;
   }
   update(true);
@@ -783,7 +805,7 @@ window.addEventListener("message",e=>{
 document.getElementById("btnTV").onclick=()=>{
   if(tvOpen()){ tv.focus(); return; }
   tv=window.open(location.href.split("#")[0]+"#tv","lgo_tv","width=1280,height=760");
-  if(!tv) alert("El navegador bloqueó la ventana emergente. Permite ventanas emergentes para este archivo e inténtalo de nuevo.");
+  if(!tv) ask("Este navegador no dejó abrir la segunda ventana. Si estás usando el link en línea, descarga el archivo y ábrelo en Chrome o Edge para usar la pantalla de TV; mientras tanto usa ⛶ Pantalla completa.",{buttons:["Entendido"]});
 };
 document.getElementById("btnFull").onclick=()=>{ ac(); preview.requestFullscreen?.(); };
 
@@ -811,7 +833,7 @@ dlg.addEventListener("click",e=>{
     const u=URL.createObjectURL(blob), l=document.createElement("a"); l.href=u; l.download="preguntas-la-gente-opina.json"; l.click(); setTimeout(()=>URL.revokeObjectURL(u),1000);
   }
   if(a==="import") document.getElementById("edFile").click();
-  if(a==="defaults" && confirm("¿Reemplazar el texto del editor con las preguntas de ejemplo? (Se aplica al pulsar Guardar)")){ edB.value=DEFAULT_BOARD; edF.value=DEFAULT_FAST; edCounts(); }
+  if(a==="defaults") ask("¿Reemplazar el texto del editor con las preguntas de ejemplo? (Se aplica al pulsar Guardar)").then(v=>{ if(v!==null){ edB.value=DEFAULT_BOARD; edF.value=DEFAULT_FAST; edCounts(); } });
 });
 document.getElementById("edFile").onchange=e=>{
   const file=e.target.files[0]; if(!file) return;
