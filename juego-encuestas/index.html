@@ -137,6 +137,15 @@ kbd{background:#3a1270;border:1px solid var(--line);border-bottom-width:2px;bord
 .title .l3{margin-top:3cqh;font-size:2.2cqw;color:#fff}
 .title .vs{margin-top:3cqh;font-size:3.4cqw}
 .title .vs .a{color:#fff}.title .vs .b{color:#111;-webkit-text-stroke:.25cqw #fff;text-shadow:.35cqw .35cqw 0 #ff2bd6}
+/* ¿Qué dijeron? */
+.said{position:absolute;left:12cqw;right:12cqw;top:26cqh;text-align:center;z-index:3;animation:xpop .35s}
+.said span{display:inline-block;max-width:100%;font-size:3cqw;line-height:1.15;padding:.6cqh 2cqw;border:.4cqw solid #111;border-radius:2cqw;box-shadow:.5cqw .5cqw 0 #111;background:#fff;color:#111;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.said.hit span{background:var(--lime)}.said.miss span{background:var(--red);color:#fff}.said.dup span{background:var(--gold)}
+#sayBox{position:absolute;left:18cqw;right:18cqw;bottom:13cqh;z-index:8;display:none;margin:0}
+#sayBox.on{display:block}
+#sayBox input{width:100%;font:800 2.4cqw system-ui,sans-serif;padding:1.2cqh 1.5cqw;border:.4cqw solid #111;border-radius:1.2cqw;box-shadow:.6cqw .6cqw 0 #ff2bd6;background:#fff;color:#111}
+.saidres{font-size:14px;margin-top:6px;line-height:1.5}
+.saidres .ok{color:var(--lime);font-weight:800}.saidres .bad{color:#ff7a8f;font-weight:800}.saidres .dup{color:var(--gold);font-weight:800}
 /* ¿Quién es? */
 .ph{position:absolute;top:2.5cqh;left:0;right:0;text-align:center;font-size:4.6cqw;color:var(--gold);transform:rotate(-2deg);z-index:2}
 .pics{position:absolute;left:2cqw;right:2cqw;top:14cqh;bottom:10cqh;display:grid;grid-template-columns:19cqw minmax(0,1fr) 19cqw;gap:2cqw;align-items:center}
@@ -704,6 +713,12 @@ function hudHTML(s,bk){
     return `<div class="team ${c} ${s.buzz===i?"buzz":""}"><div class="tn">${esc(tm.name)}</div><div class="ts">${tm.score}</div>${p?`<div class="pl">🎤 ${esc(p)}</div>`:""}</div>`; };
   return `<div class="hud">${t(0,"A")}<div class="bankbox"><div class="ml">${MULT_TXT[s.mult]||""}</div><div class="bk">${bk}</div></div>${t(1,"B")}</div>`;
 }
+const saidActive=s=>s.said && s.said.q===s.q && Date.now()-s.said.ts<3200;
+function saidHTML(s,q){
+  const x=s.said, a=q.a[x.i];
+  const tail = x.kind==="hit" ? " ✔" : x.kind==="dup" ? " · ¡YA ESTÁ!" : " ✖";
+  return `<div class="said ${x.kind}"><span>🗣️ “${esc(x.text)}”${tail}</span></div>`;
+}
 function boardHTML(el,d){
   const s=d.S, q=d.q;
   const prev = (el._prevQ===s.q && el._prevRev) ? el._prevRev : null;
@@ -719,7 +734,7 @@ function boardHTML(el,d){
   el._prevQ=s.q; el._prevRev=s.rev.slice();
   const strikes=[0,1,2].map(i=>`<span class="${i<s.strikes?"on":""}">✖</span>`).join("");
   return dog("wBeer","left:.5cqw;bottom:0;width:10cqw") + flip("kShot","right:.5cqw;bottom:0;width:10cqw") +
-         hudHTML(s,d.bank) + (s.showQ?`<div class="question ink">${esc(q.q)}</div>`:"") +
+         hudHTML(s,d.bank) + (saidActive(s) ? saidHTML(s,q) : s.showQ?`<div class="question ink">${esc(q.q)}</div>`:"") +
          `<div class="board">${tiles}</div><div class="strikes">${strikes}</div>`;
 }
 function fastHTML(el,s){
@@ -889,6 +904,10 @@ function hostBoard(){
     <div class="row between"><button class="btn" data-act="prevQ">◀</button><b>Pregunta ${S.q+1} de ${BOARD.length}</b><button class="btn" data-act="nextQ">▶</button></div>
     <div class="qtext">${esc(q.q)}</div>
     <label class="note"><input type="checkbox" data-chk="showQ" ${S.showQ?"checked":""}> Mostrar la pregunta en pantalla</label></div>
+  <div class="card"><h3>¿Qué dijeron? <small>— escribe la respuesta y Enter; el juego decide si cuenta</small></h3>
+    <div class="row"><input type="text" id="saidIn" autocomplete="off" placeholder="Ej. acompáñame por el cargador" style="flex:1">
+      <button class="btn primary" data-act="checkSaid">Revisar</button></div>
+    <div class="saidres">${lastSaid && lastSaid.q===S.q ? saidMsg() : '<span class="note">Si se parece lo suficiente se destapa sola; si no, se marca ✖. Si hay duda, te pregunta. En pantalla completa: tecla <kbd>Enter</kbd>.</span>'}</div></div>
   <div class="card"><h3>Respuestas <small>— clic o teclas 1-8 para destapar</small></h3>
     <div class="answers">${q.a.map((a,i)=>`<button class="ans ${S.rev[i]?"on":""} ${S.rev[i]===2?"nc":""}" data-act="reveal" data-i="${i}"><span>${i+1}. ${esc(a.t)}</span><b>${a.p}</b></button>`).join("")}</div>
     <div class="row"><button class="btn sm" data-act="revealAll">Destapar las que faltan (sin sumar)</button><button class="btn sm" data-act="hideAll">Tapar todas</button></div></div>
@@ -947,7 +966,7 @@ function renderHost(){
     ? `<b>Atajos (¿Quién es?):</b> <kbd>←</kbd>/<kbd>→</kbd> foto anterior/siguiente · <kbd>Espacio</kbd> aclarar · <kbd>H</kbd> pista · <kbd>R</kbd> revelar · <kbd>A</kbd>/<kbd>B</kbd> acertó equipo 1/2 · <kbd>Q</kbd>/<kbd>P</kbd> timbre · <kbd>N</kbd> nuevo juego`
     : S.mode==="fast"
     ? `<b>Atajos (relámpago):</b> <kbd>1</kbd>–<kbd>5</kbd> mostrar respuesta · <kbd>Espacio</kbd> iniciar/pausar reloj · <kbd>D</kbd> respuesta repetida · <kbd>J</kbd> cambiar jugador · <kbd>N</kbd> nuevo juego`
-    : `<b>Atajos:</b> <kbd>1</kbd>–<kbd>8</kbd> destapar · <kbd>X</kbd> error · <kbd>A</kbd>/<kbd>B</kbd> dar puntos · <kbd>←</kbd>/<kbd>→</kbd> pregunta anterior/siguiente (desde cualquier pantalla menos el relámpago) ·
+    : `<b>Atajos:</b> <kbd>1</kbd>–<kbd>8</kbd> destapar · <kbd>Enter</kbd> escribir lo que dijeron · <kbd>X</kbd> error · <kbd>A</kbd>/<kbd>B</kbd> dar puntos · <kbd>←</kbd>/<kbd>→</kbd> pregunta anterior/siguiente (desde cualquier pantalla menos el relámpago) ·
        <kbd>Q</kbd>/<kbd>P</kbd> timbre equipo 1/2 · <kbd>C</kbd> liberar timbre · <kbd>T</kbd> portada · <kbd>G</kbd> ganador · <kbd>N</kbd> nuevo juego
        <br><span class="note">Los atajos también funcionan con la ventana de TV enfocada. La X grande y los sonidos salen en la ventana de TV cuando está abierta.</span>`;
   document.getElementById("keyhelp").innerHTML += `<br><b>Siempre:</b> <kbd>F</kbd> pantalla completa · <kbd>Mayús</kbd>+<kbd>1</kbd> Equipos · <kbd>2</kbd> Portada · <kbd>3</kbd> Tablero · <kbd>4</kbd> Relámpago · <kbd>5</kbd> ¿Quién es? · <kbd>6</kbd> Ganador`;
@@ -977,6 +996,68 @@ function reveal(i){
   if(S.rev[i]){ S.rev[i]=0; }
   else { S.rev[i]= S.awarded?2:1; sfx("ding"); }
 }
+/* ---------- ¿Qué dijeron? Comparador de respuestas (sin internet) ---------- */
+const STOP=new Set("el la los las lo un una unos unas de del al a en y e o u por para con mi mis tu tus su sus se me te nos que es son esta este esto eso ese esa le les ya muy mas pues bien algo como cuando le".split(" "));
+const SYN={cel:"celular",celu:"celular",telefono:"celular",chela:"cerveza",chelas:"cerveza",cheve:"cerveza",birra:"cerveza",cerve:"cerveza",
+  peli:"pelicula",pelis:"pelicula",movie:"pelicula",depa:"casa",departamento:"casa",cantón:"casa",canton:"casa",chante:"casa",tele:"television",tv:"television",
+  compu:"computadora",carro:"coche",auto:"coche",nave:"coche",jefa:"mama",ma:"mama",amá:"mama",trago:"alcohol",peda:"fiesta",pachanga:"fiesta",party:"fiesta",
+  roomate:"roomie",rommie:"roomie",compa:"amigo",cuate:"amigo",bro:"amigo",wey:"amigo",perrito:"perro",perrita:"perro",lomito:"perro",michi:"gato",gatito:"gato"};
+function normTxt(t){ return (t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]+/g," ").trim(); }
+function stem(t){ return t.length>4&&t.endsWith("es")?t.slice(0,-2):t.length>3&&t.endsWith("s")?t.slice(0,-1):t; }
+function toks(t){ return normTxt(t).split(/\s+/).filter(Boolean).map(w=>SYN[w]||w).filter(w=>!STOP.has(w)).map(w=>stem(SYN[w]||w)); }
+function lev(a,b){
+  const m=a.length,n=b.length; if(!m) return n; if(!n) return m;
+  let prev=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){ const cur=[i]; for(let j=1;j<=n;j++) cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1)); prev=cur; }
+  return prev[n];
+}
+const ratio=(a,b)=>1-lev(a,b)/Math.max(a.length,b.length,1);
+function similarity(said,ans){
+  const A=toks(ans), B=toks(said); if(!A.length||!B.length) return 0;
+  const sa=A.join(" "), sb=B.join(" ");
+  if(sa===sb) return 1;
+  if(sa.length>=3&&sb.length>=3&&(sb.includes(sa)||sa.includes(sb))) return .9;
+  const best=(x,Y)=>Math.max(...Y.map(y=>{ const r=ratio(x,y); return r>=.75?r:(x.length>=4&&y.length>=4&&(x.startsWith(y)||y.startsWith(x))?.8:0); }));
+  const rec=A.reduce((t,a)=>t+best(a,B),0)/A.length, prec=B.reduce((t,b)=>t+best(b,A),0)/B.length;
+  const f1=rec+prec?2*rec*prec/(rec+prec):0;
+  return Math.max(f1, rec*.9, ratio(sa,sb));
+}
+let lastSaid=null;
+async function checkSaid(text){
+  text=(text||"").trim(); if(!text) return;
+  if(S.mode!=="board") return;
+  const q=curQ(); let bi=-1,bs=0;
+  q.a.forEach((a,i)=>{ const v=similarity(text,a.t); if(v>bs){ bs=v; bi=i; } });
+  let kind;
+  if(bi>=0 && bs>=.5 && S.rev[bi]) kind="dup";
+  else if(bi>=0 && bs>=.75) kind="hit";
+  else if(bi>=0 && bs>=.5){
+    const v=await ask(`“${text}” se parece a “${q.a[bi].t}” (${Math.round(bs*100)}%). ¿La damos por buena?`,{buttons:["No, es error","Sí, cuenta"]});
+    if(v===null) return;
+    kind = v===1 ? "hit" : "miss";
+  } else kind="miss";
+  lastSaid={text,kind,i:bi,score:bs,struck:false,q:S.q};
+  if(kind==="hit"){ if(!S.rev[bi]) reveal(bi); }
+  else if(kind==="miss"){ S.strikes=Math.min(3,S.strikes+1); S.strikeSeq++; lastSaid.struck=true; sfx("buzz"); }
+  else sfx("tick");
+  S.said={text,kind,i:bi,q:S.q,ts:Date.now()};
+  update(true);
+  setTimeout(()=>update(false),3300);
+}
+function saidMsg(){
+  const x=lastSaid; if(!x) return "";
+  const q=curQ(), a=q.a[x.i], pct=Math.round(x.score*100);
+  if(x.kind==="hit") return `<span class="ok">✔ “${esc(x.text)}” cuenta como “${esc(a.t)}”</span> <span class="note">(${pct}% parecido)</span>`;
+  if(x.kind==="dup") return `<span class="dup">↺ “${esc(x.text)}” es “${esc(a.t)}”, que ya estaba destapada</span>`;
+  const hidden=q.a.map((a,i)=>[a,i]).filter(([,i])=>!S.rev[i]);
+  return `<span class="bad">✖ “${esc(x.text)}” no se parece a ninguna${a?` (la más cercana: “${esc(a.t)}”, ${pct}%)`:""} — se marcó error.</span>
+    ${hidden.length?`<div class="row"><span class="note">¿Sí era buena? Darle:</span>${hidden.map(([a,i])=>`<button class="btn sm" data-act="overrideSaid" data-i="${i}">${esc(a.t)}</button>`).join("")}</div>`:""}`;
+}
+function openSay(){
+  const f=document.getElementById("sayBox"); if(!f) return;
+  f.classList.add("on"); const i=f.querySelector("input"); i.value=""; i.focus();
+}
+
 function award(t){
   if(S.awarded) return;
   const pts=bank(); S.teams[t].score+=pts; S.awarded=true; S.lastAward={t,pts}; S.buzz=null;
@@ -1009,6 +1090,8 @@ function act(a,ds){
     case "picReveal": S.pics.rev=!S.pics.rev; if(S.pics.rev) sfx("ding"); break;
     case "picAward": { if(!S.pics.list.length) break; S.teams[+ds.t].score+=PVAL[S.pics.blur]; S.pics.rev=true; S.buzz=null; sfx("award"); break; }
     case "delPic": { const P=S.pics, c=P.list[P.i]; if(!c) break; yes("¿Quitar esta foto del juego?",()=>{ IDB.del(c.id); delete PICS[c.id]; P.list.splice(P.i,1); P.i=Math.max(0,Math.min(P.i,P.list.length-1)); P.rev=false; P.blur=3; }); return; }
+    case "checkSaid": { const i=document.getElementById("saidIn"); const v=i?i.value:""; checkSaid(v).then(()=>document.getElementById("saidIn")?.focus()); return; }
+    case "overrideSaid": { const i=+ds.i; if(lastSaid?.struck){ S.strikes=Math.max(0,S.strikes-1); } if(!S.rev[i]) reveal(i); if(lastSaid){ lastSaid.kind="hit"; lastSaid.i=i; lastSaid.struck=false; } if(S.said){ S.said.kind="hit"; S.said.ts=Date.now(); } setTimeout(()=>update(false),3300); break; }
     case "prevQ": loadQ(S.q-1); break;
     case "nextQ": loadQ(S.q+1); S.teams.forEach(t=>{ if(t.players.length) t.cur=((t.cur||0)+1)%t.players.length; }); break;
     case "nextPlayer": { const t=S.teams[+ds.t]; if(t.players.length) t.cur=((t.cur||0)+1)%t.players.length; break; }
@@ -1072,6 +1155,7 @@ host.addEventListener("input",e=>{
 host.addEventListener("keydown",e=>{
   // Enter en una respuesta relámpago = mostrarla y pasar a la siguiente
   const el=e.target;
+  if(e.key==="Enter" && el.id==="saidIn"){ e.preventDefault(); act("checkSaid",{}); return; }
   if(e.key==="Enter" && (el.dataset.ft!==undefined || el.dataset.fp!==undefined)){
     const k=+(el.dataset.ft??el.dataset.fp);
     if(!S.fast.p[S.fast.player][k].show) fastShow(k);
@@ -1107,6 +1191,7 @@ function handleKey(key,code,shift){
     if(k==="j") return act("player",{p:1-S.fast.player});
   }
   if(S.mode==="board" && /^[1-8]$/.test(k)) return act("reveal",{i:+k-1});
+  if(S.mode==="board" && k==="Enter") return openSay();
   if(k==="q"||k==="p"){ if(S.buzz===null){ S.buzz=k==="q"?0:1; sfx(k==="q"?"bellA":"bellB"); update(true); } return; }
   const map={x:["strike"],a:["award",{t:0}],b:["award",{t:1}],ArrowRight:["nextQ"],ArrowLeft:["prevQ"],c:["clearBuzz"],t:["mode",{m:"title"}],g:["mode",{m:"winner"}]};
   if((k==="ArrowRight"||k==="ArrowLeft") && S.mode!=="board"){ if(S.mode==="fast") return; return act("mode",{m:"board"}); }
@@ -1118,7 +1203,7 @@ document.addEventListener("keydown",e=>{
   const t=e.target;
   if(t.closest("dialog,textarea,select") || (t.matches("input") && !/checkbox|radio|button/.test(t.type))) return;
   if(e.ctrlKey||e.metaKey||e.altKey) return;
-  if(e.key===" "||e.key.startsWith("Arrow")) e.preventDefault();
+  if(e.key===" "||e.key.startsWith("Arrow")||(e.key==="Enter"&&S.mode==="board")) e.preventDefault();
   if(e.shiftKey && /^Digit[1-6]$/.test(e.code)) e.preventDefault();
   handleKey(e.key,e.code,e.shiftKey);
 });
@@ -1173,6 +1258,14 @@ document.getElementById("edFile").onchange=e=>{
 
 if(!IS_TV && S.pics.list.length){
   Promise.all(S.pics.list.map(x=>IDB.get(x.id).then(v=>{ if(v) PICS[x.id]=v; }))).then(()=>update(true));
+}
+if(!IS_TV){
+  ensureLayers(preview);
+  const f=document.createElement("form"); f.id="sayBox";
+  f.innerHTML='<input autocomplete="off" placeholder="¿Qué dijeron? — Enter para revisar · Enter vacío para cerrar">';
+  preview.appendChild(f);
+  f.addEventListener("submit",e=>{ e.preventDefault(); const v=f.querySelector("input").value; f.classList.remove("on"); preview.focus?.(); checkSaid(v); });
+  f.querySelector("input").addEventListener("keydown",e=>{ if(e.key==="Escape"){ e.preventDefault(); f.classList.remove("on"); } });
 }
 if(!IS_TV){
   window.addEventListener("beforeunload",()=>{ if(tvOpen()) tv.close(); });
