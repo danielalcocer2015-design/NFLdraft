@@ -9,16 +9,11 @@ generan en el navegador y las preguntas se guardan en ese mismo navegador.
 2. Pulsa **📺 Abrir pantalla TV**, arrastra esa ventana al proyector/TV y haz
    clic en ella para activar sonido y pantalla completa.
    Con un solo monitor usa **⛶ Pantalla completa**.
-3. Modos: Portada, Tablero, Ronda relámpago y Ganador.
+3. Modos: Equipos, Portada, Tablero, ¿Quién es? y Ganador (`Mayús`+`1`…`5`).
 
 ## Atajos (tablero)
-`1`–`8` destapar · `X` error · `A`/`B` dar puntos al equipo · `←`/`→` cambiar
+`1`–`8` destapar · `X` error · `M` cambiar puntos (sencillos → dobles → triples) · `A`/`B` dar puntos al equipo · `←`/`→` cambiar
 pregunta · `Q`/`P` timbre de cada equipo · `C` liberar timbre · `T` portada · `G` ganador
-
-## Ronda relámpago
-`1`–`5` mostrar respuesta · `Espacio` iniciar/pausar reloj · `D` repetida ·
-`J` cambiar jugador. Al escribir una respuesta que está en la encuesta, los
-puntos se llenan solos; `Enter` la muestra y salta a la siguiente.
 
 ## Preguntas
 Botón **✎ Preguntas**: edita en texto simple (pregunta y debajo `Respuesta = puntos`,
