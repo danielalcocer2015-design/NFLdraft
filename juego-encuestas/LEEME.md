@@ -1,4 +1,4 @@
-# ¡La Gente Opina! — juego de encuestas para TV (sin conexión)
+# UNDERDOGS — ¡La gente opina! (juego de encuestas para TV, sin conexión)
 
 Un solo archivo: `index.html`. Cópialo a una USB o a la computadora y ábrelo con
 Chrome, Edge o Firefox. No necesita internet ni instalar nada; los sonidos se
