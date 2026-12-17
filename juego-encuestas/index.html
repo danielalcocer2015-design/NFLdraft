@@ -787,7 +787,7 @@ function renderHost(){
   host.innerHTML = S.mode==="fast" ? hostFast() : S.mode==="board" ? hostBoard() : S.mode==="title" ? hostTitle() : teamsCard();
   document.getElementById("keyhelp").innerHTML = S.mode==="fast"
     ? `<b>Atajos (relámpago):</b> <kbd>1</kbd>–<kbd>5</kbd> mostrar respuesta · <kbd>Espacio</kbd> iniciar/pausar reloj · <kbd>D</kbd> respuesta repetida · <kbd>J</kbd> cambiar jugador`
-    : `<b>Atajos:</b> <kbd>1</kbd>–<kbd>8</kbd> destapar · <kbd>X</kbd> error · <kbd>A</kbd>/<kbd>B</kbd> dar puntos · <kbd>←</kbd>/<kbd>→</kbd> pregunta anterior/siguiente ·
+    : `<b>Atajos:</b> <kbd>1</kbd>–<kbd>8</kbd> destapar · <kbd>X</kbd> error · <kbd>A</kbd>/<kbd>B</kbd> dar puntos · <kbd>←</kbd>/<kbd>→</kbd> pregunta anterior/siguiente (desde cualquier pantalla menos el relámpago) ·
        <kbd>Q</kbd>/<kbd>P</kbd> timbre equipo 1/2 · <kbd>C</kbd> liberar timbre · <kbd>T</kbd> portada · <kbd>G</kbd> ganador
        <br><span class="note">Los atajos también funcionan con la ventana de TV enfocada. La X grande y los sonidos salen en la ventana de TV cuando está abierta.</span>`;
 }
@@ -915,12 +915,14 @@ function handleKey(key){
   if(S.mode==="board" && /^[1-8]$/.test(k)) return act("reveal",{i:+k-1});
   if(k==="q"||k==="p"){ if(S.buzz===null){ S.buzz=k==="q"?0:1; sfx(k==="q"?"bellA":"bellB"); update(true); } return; }
   const map={x:["strike"],a:["award",{t:0}],b:["award",{t:1}],ArrowRight:["nextQ"],ArrowLeft:["prevQ"],c:["clearBuzz"],t:["mode",{m:"title"}],g:["mode",{m:"winner"}]};
-  if(S.mode!=="board" && ["x","a","b","ArrowRight","ArrowLeft"].includes(k)) return;
+  if((k==="ArrowRight"||k==="ArrowLeft") && S.mode!=="board"){ if(S.mode==="fast") return; return act("mode",{m:"board"}); }
+  if(S.mode!=="board" && ["x","a","b"].includes(k)) return;
   if(map[k]) act(map[k][0],map[k][1]||{});
 }
 document.addEventListener("keydown",e=>{
   if(IS_TV) return;
-  if(e.target.closest("input,textarea,select,dialog")) return;
+  const t=e.target;
+  if(t.closest("dialog,textarea,select") || (t.matches("input") && !/checkbox|radio|button/.test(t.type))) return;
   if(e.ctrlKey||e.metaKey||e.altKey) return;
   if(e.key===" "||e.key.startsWith("Arrow")) e.preventDefault();
   handleKey(e.key);
