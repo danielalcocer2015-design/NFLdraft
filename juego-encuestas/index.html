@@ -172,6 +172,9 @@ body.privacy .thumbs img,body.privacy .thumbs span,body.privacy select[data-pans
 .thumbs span{display:block;padding:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hostpic{width:100%;max-width:340px;aspect-ratio:5/4;margin:6px auto;overflow:hidden;background:#000;border-radius:8px;border:3px solid #fff;cursor:grab;touch-action:none;position:relative}
 .hostpic:active{cursor:grabbing}
+.hostpic.locked{cursor:not-allowed;border-color:var(--lime)}
+.hostpic .lk{position:absolute;top:6px;right:6px;background:#111;color:var(--lime);font-size:12px;font-weight:800;padding:2px 8px;border-radius:6px}
+#btnLock.on{background:var(--lime);color:#122000;font-weight:800}
 .hostpic img{width:100%;height:100%;display:block;pointer-events:none;user-select:none}
 .anschips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
 .anschips .lbl{font-size:12px;color:var(--muted);min-width:100%}
@@ -891,16 +894,18 @@ function hostPics(){
   return `<div class="card"><h3>¿Quién es? <small>— adivina al integrante</small></h3>
     <label class="btn primary" style="display:inline-block">📁 Subir fotos<input type="file" id="picUp" accept="image/*" multiple hidden></label>
     <div class="note" style="margin-top:6px">Puedes subir varias a la vez. Si el archivo se llama como el jugador (ej. <i>daniboy.jpg</i>) se asigna solo. Se guardan en este navegador.</div>
-    ${P.list.length?`<div class="thumbs">${P.list.map((x,i)=>`<button class="${i===P.i?"on":""}" data-act="goPic" data-i="${i}">${PICS[x.id]?`<img src="${PICS[x.id]}" alt="">`:'<div style="height:64px"></div>'}<span>${i+1}. ${esc(picAns(x).join(", ")||"¿?")}</span></button>`).join("")}</div>`:""}</div>
+    ${P.list.length?`<div class="thumbs">${P.list.map((x,i)=>`<button class="${i===P.i?"on":""}" data-act="goPic" data-i="${i}">${PICS[x.id]?`<img src="${PICS[x.id]}" alt="">`:'<div style="height:64px"></div>'}<span>${x.locked?"🔒 ":""}${i+1}. ${esc(picAns(x).join(", ")||"¿?")}</span></button>`).join("")}</div>`:""}</div>
   ${c?`<div class="card">
     <div class="row between"><button class="btn" data-act="goPic" data-i="${P.i-1}">◀</button><b>Foto ${P.i+1} de ${P.list.length}</b><button class="btn" data-act="goPic" data-i="${P.i+1}">▶</button></div>
-    ${PICS[c.id]?`<div class="hostpic" id="hostFrame" title="Arrastra para mover · rueda para zoom"><img src="${PICS[c.id]}" alt="" style="${frameCss(c)}"></div>`:""}
-    <div class="row" style="justify-content:center">Encuadre:
+    ${PICS[c.id]?`<div class="hostpic ${c.locked?"locked":""}" id="hostFrame" title="${c.locked?"Encuadre bloqueado":"Arrastra para mover · rueda para zoom"}"><img src="${PICS[c.id]}" alt="" style="${frameCss(c)}">${c.locked?'<span class="lk">🔒 BLOQUEADA</span>':""}</div>`:""}
+    <div class="row" style="justify-content:center">
+      <button class="btn ${c.locked?"on":""}" id="btnLock" data-act="picLock">${c.locked?"🔒 Encuadre bloqueado · desbloquear":"🔓 Bloquear encuadre"}</button></div>
+    ${c.locked?"":`<div class="row" style="justify-content:center">Encuadre:
       <button class="btn sm" data-act="picFrame" data-k="zin" title="Acercar">🔍＋</button><button class="btn sm" data-act="picFrame" data-k="zout" title="Alejar">🔍－</button>
       <button class="btn sm" data-act="picFrame" data-k="l">⬅</button><button class="btn sm" data-act="picFrame" data-k="u">⬆</button><button class="btn sm" data-act="picFrame" data-k="d">⬇</button><button class="btn sm" data-act="picFrame" data-k="r">➡</button>
       <button class="btn sm ${c.fit==="cover"?"on":""}" data-act="picFrame" data-k="fit">${c.fit==="cover"?"Llenar ✔":"Llenar marco"}</button>
       <button class="btn sm" data-act="picFrame" data-k="reset">Centrar</button></div>
-    <div class="note" style="text-align:center">Arrastra la foto para moverla y usa la rueda del mouse para acercar. Así se verá en pantalla.</div>
+    <div class="note" style="text-align:center">Arrastra la foto para moverla y usa la rueda del mouse para acercar. Cuando quede bien, pulsa 🔓 Bloquear encuadre.</div>`}
     <div><b>¿Quién sale?</b> <span class="note">— puedes marcar a varios</span>${chips}
       ${extra.length?`<div class="anschips"><span class="lbl">Otros</span>${extra.map(n=>`<button class="btn sm on" data-act="togglePicAns" data-n="${esc(n)}">${esc(n)} ✕</button>`).join("")}</div>`:""}
       <div class="row"><input type="text" id="picOther" placeholder="Otro nombre (alguien que no está en los equipos)" style="flex:1"><button class="btn sm" data-act="addPicOther">Agregar</button></div></div>
@@ -1155,7 +1160,8 @@ function act(a,ds){
     case "blur": S.pics.blur=+ds.b; break;
     case "togglePicAns": { const c=S.pics.list[S.pics.i]; if(!c) break; const a=picAns(c), n=ds.n; c.ans=a.includes(n)?a.filter(x=>x!==n):[...a,n]; break; }
     case "addPicOther": { const c=S.pics.list[S.pics.i], el=document.getElementById("picOther"), n=(el?.value||"").trim().toUpperCase(); if(!c||!n) return; const a=picAns(c); if(!a.includes(n)) c.ans=[...a,n]; break; }
-    case "picFrame": { const c=S.pics.list[S.pics.i]; if(!c) break; const st=8/(c.z||1);
+    case "picLock": { const c=S.pics.list[S.pics.i]; if(c) c.locked=!c.locked; break; }
+    case "picFrame": { const c=S.pics.list[S.pics.i]; if(!c||c.locked) break; const st=8/(c.z||1);
       ({zin:()=>c.z=Math.min(5,+(c.z+.15).toFixed(2)), zout:()=>c.z=Math.max(.4,+(c.z-.15).toFixed(2)), l:()=>c.dx-=st, r:()=>c.dx+=st, u:()=>c.dy-=st, d:()=>c.dy+=st,
         fit:()=>c.fit=c.fit==="cover"?"contain":"cover", reset:()=>{ c.dx=0; c.dy=0; c.z=1; }})[ds.k]?.(); break; }
     case "clearer": if(S.pics.blur>0){ S.pics.blur--; sfx("tick"); } break;
@@ -1229,7 +1235,7 @@ host.addEventListener("input",e=>{
 let drag=null, dragRaf=0;
 function pushFrame(c){ const im=document.querySelector("#hostFrame img"); if(im) im.style.cssText=frameCss(c); cancelAnimationFrame(dragRaf); dragRaf=requestAnimationFrame(()=>update(false)); }
 host.addEventListener("pointerdown",e=>{
-  const f=e.target.closest("#hostFrame"); const c=S.pics.list[S.pics.i]; if(!f||!c) return;
+  const f=e.target.closest("#hostFrame"); const c=S.pics.list[S.pics.i]; if(!f||!c||c.locked) return;
   f.setPointerCapture(e.pointerId); drag={x:e.clientX,y:e.clientY,dx:c.dx,dy:c.dy,w:f.clientWidth,h:f.clientHeight};
 });
 host.addEventListener("pointermove",e=>{
@@ -1239,7 +1245,7 @@ host.addEventListener("pointermove",e=>{
 host.addEventListener("pointerup",()=>{ drag=null; });
 host.addEventListener("pointercancel",()=>{ drag=null; });
 host.addEventListener("wheel",e=>{
-  if(!e.target.closest("#hostFrame")) return; const c=S.pics.list[S.pics.i]; if(!c) return;
+  if(!e.target.closest("#hostFrame")) return; const c=S.pics.list[S.pics.i]; if(!c||c.locked) return;
   e.preventDefault(); c.z=Math.min(5,Math.max(.4,+(c.z*(e.deltaY<0?1.1:1/1.1)).toFixed(3))); pushFrame(c);
 },{passive:false});
 host.addEventListener("keydown",e=>{
